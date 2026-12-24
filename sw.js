@@ -1,11 +1,15 @@
 'use strict';
 
-const CACHE_NAME = 'prayer-times-static-v1';
+const CACHE_NAME = 'prayer-times-static-v2';
 const STATIC_ASSETS = Object.freeze([
   './',
   './index.html',
   './manifest.webmanifest',
-  './icon.svg'
+  './icon.svg',
+  './icon-192.png',
+  './icon-512.png',
+  './icon-maskable-512.png',
+  './apple-touch-icon.png'
 ]);
 
 self.addEventListener('install', event => {

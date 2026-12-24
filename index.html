@@ -9,6 +9,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none';" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <title>مواقيت الصلاة</title>
   <style>
     *, *::before, *::after {
@@ -202,6 +203,22 @@
       color: var(--page-muted);
     }
 
+    .ctrl-btn-install {
+      background: #2e6608;
+      color: #ffffff;
+      border-color: #2e6608;
+      font-weight: 600;
+    }
+
+    .ctrl-btn-install:hover {
+      background: #3b850d;
+      border-color: #3b850d;
+    }
+
+    .ctrl-btn-install[hidden] {
+      display: none;
+    }
+
     @media (max-width: 400px) {
       body {
         padding: 12px;
@@ -259,6 +276,7 @@
       </div>
       <div class="controls-group">
         <span id="status-note" class="status-note" aria-live="polite"></span>
+        <button id="install-btn" type="button" class="ctrl-btn ctrl-btn-install" hidden>تثبيت</button>
         <button id="format-btn" type="button" class="ctrl-btn" aria-label="تبديل صيغة الوقت">12س</button>
       </div>
     </div>
@@ -683,6 +701,31 @@
           navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => { /* ignore */ });
         });
       }
+
+      const installBtn = document.getElementById('install-btn');
+      let deferredInstallPrompt = null;
+
+      window.addEventListener('beforeinstallprompt', event => {
+        event.preventDefault();
+        deferredInstallPrompt = event;
+        if (installBtn) installBtn.hidden = false;
+      });
+
+      if (installBtn) {
+        installBtn.addEventListener('click', () => {
+          if (!deferredInstallPrompt) return;
+          deferredInstallPrompt.prompt();
+          deferredInstallPrompt.userChoice.catch(() => { /* ignore */ }).finally(() => {
+            deferredInstallPrompt = null;
+            installBtn.hidden = true;
+          });
+        });
+      }
+
+      window.addEventListener('appinstalled', () => {
+        deferredInstallPrompt = null;
+        if (installBtn) installBtn.hidden = true;
+      });
 
       rebuildCityOptions();
       updateFormatButton();

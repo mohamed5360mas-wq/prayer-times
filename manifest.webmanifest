@@ -1,6 +1,7 @@
 {
+  "id": "./index.html",
   "name": "مواقيت الصلاة",
-  "short_name": "الصلاة",
+  "short_name": "مواقيت الصلاة",
   "description": "مواقيت الصلاة والعد التنازلي للصلاة القادمة — يعمل بدون إنترنت وبخصوصية كاملة.",
   "lang": "ar",
   "dir": "rtl",
@@ -8,14 +9,32 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#111a0b",
+  "background_color": "#0f160a",
   "theme_color": "#2e6608",
   "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
     {
       "src": "./icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }
