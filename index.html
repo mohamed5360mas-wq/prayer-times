@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#2e6608" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="description" content="تطبيق مواقيت الصلاة والعد التنازلي للصلاة القادمة — يعمل بدون إنترنت وبخصوصية كاملة." />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none';" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <title>مواقيت الصلاة</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    :root {
+      color-scheme: light dark;
+      --page-bg: #f1f5ec;
+      --page-fg: #1c2814;
+      --page-muted: #5a6d4f;
+      --page-border: rgba(46, 102, 8, 0.22);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --page-bg: #0f160a;
+        --page-fg: #e8f1e1;
+        --page-muted: #98ad8a;
+        --page-border: rgba(142, 194, 105, 0.26);
+      }
+    }
+
+    html, body {
+      height: 100%;
+    }
+
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--page-bg);
+      color: var(--page-fg);
+      font-family: 'Tajawal', 'Cairo', 'IBM Plex Sans Arabic', 'Noto Sans Arabic', 'Segoe UI', Tahoma, system-ui, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 580px;
+    }
+
+    .widget {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-radius: 28px;
+      overflow: hidden;
+      background: #2e6608;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.28);
+      user-select: none;
+    }
+
+    .countdown-panel {
+      background: linear-gradient(180deg, #326e09 0%, #2a5f06 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 28px 18px;
+      gap: 12px;
+    }
+
+    .prayer-icon {
+      width: 72px;
+      height: 72px;
+      color: #8ec269;
+      flex-shrink: 0;
+    }
+
+    .prayer-icon.hidden {
+      display: none;
+    }
+
+    .remaining-label {
+      margin: 4px 0 0;
+      font-size: clamp(18px, 4.4vw, 25px);
+      font-weight: 500;
+      line-height: 1.3;
+      color: #c5e3ac;
+    }
+
+    .countdown-timer {
+      margin: 0;
+      font-size: clamp(32px, 8.2vw, 50px);
+      font-weight: 700;
+      line-height: 1.08;
+      letter-spacing: -0.01em;
+      color: #ffffff;
+      direction: ltr;
+      unicode-bidi: isolate;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .times-panel {
+      background: linear-gradient(180deg, #3b850d 0%, #33760a 100%);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 22px clamp(16px, 4.8vw, 30px);
+      gap: 7px;
+    }
+
+    .prayer-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 4px 0;
+      color: rgba(255, 255, 255, 0.94);
+      font-size: clamp(17px, 4.2vw, 23px);
+      font-weight: 500;
+      line-height: 1.35;
+      transition: color 0.25s ease;
+    }
+
+    .prayer-row .prayer-time {
+      direction: ltr;
+      unicode-bidi: isolate;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.01em;
+    }
+
+    .prayer-row.is-next {
+      color: #f3e948;
+      font-weight: 700;
+    }
+
+    .controls {
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      color: var(--page-muted);
+    }
+
+    .controls-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .ctrl-select,
+    .ctrl-btn {
+      appearance: none;
+      -webkit-appearance: none;
+      background: transparent;
+      color: var(--page-fg);
+      border: 1px solid var(--page-border);
+      border-radius: 999px;
+      padding: 6px 13px;
+      font-family: inherit;
+      font-size: 13px;
+      line-height: 1.3;
+      cursor: pointer;
+      transition: border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .ctrl-select {
+      padding-left: 26px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238ec269' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: left 9px center;
+      max-width: 185px;
+    }
+
+    .ctrl-select option {
+      color: #111827;
+      background: #ffffff;
+    }
+
+    .ctrl-btn:hover,
+    .ctrl-select:hover {
+      border-color: #3b850d;
+    }
+
+    .ctrl-btn:focus-visible,
+    .ctrl-select:focus-visible {
+      outline: 2px solid #8ec269;
+      outline-offset: 2px;
+    }
+
+    .status-note {
+      font-size: 12px;
+      color: var(--page-muted);
+    }
+
+    @media (max-width: 400px) {
+      body {
+        padding: 12px;
+      }
+      .widget {
+        border-radius: 22px;
+      }
+      .countdown-panel {
+        padding: 20px 12px;
+        gap: 8px;
+      }
+      .prayer-icon {
+        width: 56px;
+        height: 56px;
+      }
+      .times-panel {
+        padding: 16px 14px;
+        gap: 5px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app" aria-label="تطبيق مواقيت الصلاة">
+    <section class="widget" role="region" aria-label="مواقيت الصلاة والعد التنازلي">
+      <div class="countdown-panel">
+        <svg id="icon-moon" class="prayer-icon" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M40.5 39.5c-1.8.8-3.8 1.2-5.9 1.2-8.2 0-14.8-6.6-14.8-14.8 0-6.2 3.8-11.5 9.2-13.7-1.4-.3-2.9-.5-4.4-.5-10.7 0-19.3 8.6-19.3 19.3S13.9 50.3 24.6 50.3c8.8 0 16.2-5.9 18.5-13.9-.8 1.2-1.7 2.2-2.6 3.1Z" transform="translate(8 2)" />
+          <path d="M43 13v8M39 17h8" />
+          <path d="M51 25v6M48 28h6" stroke-width="2.4" />
+        </svg>
+
+        <svg id="icon-sunrise" class="prayer-icon hidden" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M16 42a16 16 0 0 1 32 0" />
+          <path d="M8 42h48M16 50h32" />
+          <path d="M32 14v8M16.5 22.5l4 4M47.5 22.5l-4 4" />
+        </svg>
+
+        <svg id="icon-sun" class="prayer-icon hidden" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="32" cy="32" r="12" />
+          <path d="M32 10v6M32 48v6M10 32h6M48 32h6M16.4 16.4l4.3 4.3M43.3 43.3l4.3 4.3M47.6 16.4l-4.3 4.3M20.7 43.3l-4.3 4.3" />
+        </svg>
+
+        <p id="remaining-label" class="remaining-label" aria-live="polite">باقي على الصلاة</p>
+        <p id="countdown-timer" class="countdown-timer" aria-label="الوقت المتبقي">--:--:--</p>
+      </div>
+
+      <div id="times-panel" class="times-panel" role="list" aria-label="قائمة مواقيت الصلاة اليوم"></div>
+    </section>
+
+    <div class="controls" aria-label="إعدادات الموقع والعرض">
+      <div class="controls-group">
+        <select id="city-select" class="ctrl-select" aria-label="اختر المدينة"></select>
+        <button id="gps-btn" type="button" class="ctrl-btn" title="تحديد موقعك محلياً داخل الجهاز فقط">موقعي</button>
+      </div>
+      <div class="controls-group">
+        <span id="status-note" class="status-note" aria-live="polite"></span>
+        <button id="format-btn" type="button" class="ctrl-btn" aria-label="تبديل صيغة الوقت">12س</button>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const METHOD = Object.freeze({ fajrAngle: 19.5, ishaAngle: 17.5, asrFactor: 1 });
+
+      const PRAYERS = Object.freeze([
+        { id: 'fajr', name: 'الفجر', icon: 'moon' },
+        { id: 'sunrise', name: 'الشروق', icon: 'sunrise' },
+        { id: 'dhuhr', name: 'الظهر', icon: 'sun' },
+        { id: 'asr', name: 'العصر', icon: 'sun' },
+        { id: 'maghrib', name: 'المغرب', icon: 'moon' },
+        { id: 'isha', name: 'العشاء', icon: 'moon' }
+      ]);
+
+      const CITIES = Object.freeze([
+        { id: 'cairo', name: 'القاهرة', lat: 30.0444, lng: 31.2357, tz: 'Africa/Cairo' },
+        { id: 'giza', name: 'الجيزة', lat: 30.0131, lng: 31.2089, tz: 'Africa/Cairo' },
+        { id: 'alexandria', name: 'الإسكندرية', lat: 31.2001, lng: 29.9187, tz: 'Africa/Cairo' },
+        { id: 'mansoura', name: 'المنصورة', lat: 31.0409, lng: 31.3785, tz: 'Africa/Cairo' },
+        { id: 'tanta', name: 'طنطا', lat: 30.7865, lng: 31.0004, tz: 'Africa/Cairo' },
+        { id: 'zagazig', name: 'الزقازيق', lat: 30.5877, lng: 31.5020, tz: 'Africa/Cairo' },
+        { id: 'damanhour', name: 'دمنهور', lat: 31.0341, lng: 30.4682, tz: 'Africa/Cairo' },
+        { id: 'benha', name: 'بنها', lat: 30.4660, lng: 31.1848, tz: 'Africa/Cairo' },
+        { id: 'damietta', name: 'دمياط', lat: 31.4165, lng: 31.8133, tz: 'Africa/Cairo' },
+        { id: 'portsaid', name: 'بورسعيد', lat: 31.2653, lng: 32.3019, tz: 'Africa/Cairo' },
+        { id: 'ismailia', name: 'الإسماعيلية', lat: 30.5965, lng: 32.2715, tz: 'Africa/Cairo' },
+        { id: 'suez', name: 'السويس', lat: 29.9668, lng: 32.5498, tz: 'Africa/Cairo' },
+        { id: 'faiyum', name: 'الفيوم', lat: 29.3084, lng: 30.8428, tz: 'Africa/Cairo' },
+        { id: 'benisuef', name: 'بني سويف', lat: 29.0661, lng: 31.0994, tz: 'Africa/Cairo' },
+        { id: 'minya', name: 'المنيا', lat: 28.0871, lng: 30.7618, tz: 'Africa/Cairo' },
+        { id: 'asyut', name: 'أسيوط', lat: 27.1809, lng: 31.1837, tz: 'Africa/Cairo' },
+        { id: 'sohag', name: 'سوهاج', lat: 26.5569, lng: 31.6948, tz: 'Africa/Cairo' },
+        { id: 'qena', name: 'قنا', lat: 26.1551, lng: 32.7160, tz: 'Africa/Cairo' },
+        { id: 'luxor', name: 'الأقصر', lat: 25.6872, lng: 32.6396, tz: 'Africa/Cairo' },
+        { id: 'aswan', name: 'أسوان', lat: 24.0889, lng: 32.8998, tz: 'Africa/Cairo' },
+        { id: 'hurghada', name: 'الغردقة', lat: 27.2579, lng: 33.8116, tz: 'Africa/Cairo' },
+        { id: 'sharm', name: 'شرم الشيخ', lat: 27.9158, lng: 34.3300, tz: 'Africa/Cairo' },
+        { id: 'matrouh', name: 'مرسى مطروح', lat: 31.3543, lng: 27.2373, tz: 'Africa/Cairo' }
+      ]);
+
+      const CITY_MAP = Object.create(null);
+      for (const c of CITIES) CITY_MAP[c.id] = c;
+
+      const STORAGE_KEYS = Object.freeze({
+        city: 'prayer_app_city_v1',
+        fmt: 'prayer_app_fmt_v1',
+        custom: 'prayer_app_custom_loc_v1'
+      });
+
+      function readStore(key) {
+        try { return window.localStorage.getItem(key); } catch { return null; }
+      }
+
+      function writeStore(key, value) {
+        try { window.localStorage.setItem(key, value); } catch { /* ignore */ }
+      }
+
+      function isValidCoord(lat, lng) {
+        return typeof lat === 'number' && typeof lng === 'number'
+          && Number.isFinite(lat) && Number.isFinite(lng)
+          && lat >= -65 && lat <= 65 && lng >= -180 && lng <= 180;
+      }
+
+      function loadCustomLocation() {
+        const raw = readStore(STORAGE_KEYS.custom);
+        if (!raw) return null;
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed && isValidCoord(parsed.lat, parsed.lng)) {
+            return {
+              id: 'custom',
+              name: 'موقعي الحالي',
+              lat: parsed.lat,
+              lng: parsed.lng,
+              tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Cairo'
+            };
+          }
+        } catch { /* ignore */ }
+        return null;
+      }
+
+      const D2R = Math.PI / 180;
+      const R2D = 180 / Math.PI;
+      const fix = (a, b) => { a -= b * Math.floor(a / b); return a < 0 ? a + b : a; };
+      const fixAngle = a => fix(a, 360);
+      const fixHour = h => fix(h, 24);
+      const fixEq = h => { const x = fixHour(h); return x > 12 ? x - 24 : x; };
+      const sin = d => Math.sin(d * D2R);
+      const cos = d => Math.cos(d * D2R);
+      const tan = d => Math.tan(d * D2R);
+      const asin = x => Math.asin(Math.max(-1, Math.min(1, x))) * R2D;
+      const acos = x => Math.acos(Math.max(-1, Math.min(1, x))) * R2D;
+      const atan2 = (y, x) => Math.atan2(y, x) * R2D;
+      const acot = x => Math.atan(1 / x) * R2D;
+
+      function julianDate(y, m, d) {
+        if (m <= 2) { y -= 1; m += 12; }
+        const A = Math.floor(y / 100);
+        const B = 2 - A + Math.floor(A / 4);
+        return Math.floor(365.25 * (y + 4716)) + Math.floor(30.6001 * (m + 1)) + d + B - 1524.5;
+      }
+
+      function sunPosition(jd) {
+        const D = jd - 2451545.0;
+        const g = fixAngle(357.529 + 0.98560028 * D);
+        const q = fixAngle(280.459 + 0.98564736 * D);
+        const L = fixAngle(q + 1.915 * sin(g) + 0.020 * sin(2 * g));
+        const e = 23.439 - 0.00000036 * D;
+        const RA = atan2(cos(e) * sin(L), cos(L)) / 15;
+        const eqt = fixEq(q / 15 - fixHour(RA));
+        const decl = asin(sin(e) * sin(L));
+        return { decl, eqt };
+      }
+
+      function midDay(jd, t) {
+        return fixHour(12 - sunPosition(jd + t).eqt);
+      }
+
+      function sunAngleTime(jd, lat, angle, t, dir) {
+        const decl = sunPosition(jd + t).decl;
+        const noon = midDay(jd, t);
+        const cosVal = (-sin(angle) - sin(decl) * sin(lat)) / (cos(decl) * cos(lat));
+        if (cosVal > 1 || cosVal < -1) return NaN;
+        const diff = (1 / 15) * acos(cosVal);
+        return noon + (dir === 'ccw' ? -diff : diff);
+      }
+
+      function asrTime(jd, lat, factor, t) {
+        const decl = sunPosition(jd + t).decl;
+        const angle = -acot(factor + tan(Math.abs(lat - decl)));
+        return sunAngleTime(jd, lat, angle, t, 'cw');
+      }
+
+      function getTzOffsetMinutes(tz, y, m, d) {
+        const probe = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+        const fmt = new Intl.DateTimeFormat('en-US', {
+          timeZone: tz,
+          year: 'numeric', month: '2-digit', day: '2-digit',
+          hour: '2-digit', minute: '2-digit', second: '2-digit',
+          hour12: false
+        });
+        const parts = {};
+        for (const part of fmt.formatToParts(probe)) {
+          if (part.type !== 'literal') parts[part.type] = Number(part.value);
+        }
+        const h = parts.hour === 24 ? 0 : parts.hour;
+        const localAsUtc = Date.UTC(parts.year, parts.month - 1, parts.day, h, parts.minute, parts.second);
+        return (localAsUtc - probe.getTime()) / 60000;
+      }
+
+      function getLocalDateParts(nowMs, tz) {
+        const fmt = new Intl.DateTimeFormat('en-US', {
+          timeZone: tz,
+          year: 'numeric', month: '2-digit', day: '2-digit'
+        });
+        const parts = {};
+        for (const part of fmt.formatToParts(new Date(nowMs))) {
+          if (part.type !== 'literal') parts[part.type] = Number(part.value);
+        }
+        return { y: parts.year, m: parts.month, d: parts.day };
+      }
+
+      function addDays(y, m, d, delta) {
+        const dt = new Date(Date.UTC(y, m - 1, d + delta));
+        return { y: dt.getUTCFullYear(), m: dt.getUTCMonth() + 1, d: dt.getUTCDate() };
+      }
+
+      function computeDaySchedule(y, m, d, loc) {
+        const tzMin = getTzOffsetMinutes(loc.tz, y, m, d);
+        const jd = julianDate(y, m, d) - loc.lng / (15 * 24);
+        let t = { fajr: 5 / 24, sunrise: 6 / 24, dhuhr: 12 / 24, asr: 13 / 24, maghrib: 18 / 24, isha: 18 / 24 };
+        for (let i = 0; i < 2; i++) {
+          t = {
+            fajr: sunAngleTime(jd, loc.lat, METHOD.fajrAngle, t.fajr, 'ccw') / 24,
+            sunrise: sunAngleTime(jd, loc.lat, 0.833, t.sunrise, 'ccw') / 24,
+            dhuhr: midDay(jd, t.dhuhr) / 24,
+            asr: asrTime(jd, loc.lat, METHOD.asrFactor, t.asr) / 24,
+            maghrib: sunAngleTime(jd, loc.lat, 0.833, t.maghrib, 'cw') / 24,
+            isha: sunAngleTime(jd, loc.lat, METHOD.ishaAngle, t.isha, 'cw') / 24
+          };
+        }
+
+        const midnightUtcMs = Date.UTC(y, m - 1, d, 0, 0, 0) - tzMin * 60000;
+        const result = Object.create(null);
+        for (const p of PRAYERS) {
+          const val = t[p.id];
+          if (!Number.isFinite(val)) {
+            result[p.id] = { hh: 0, mm: 0, timestampMs: NaN };
+            continue;
+          }
+          const totalMin = Math.round(fixHour(val * 24 + tzMin / 60 - loc.lng / 15) * 60) % 1440;
+          result[p.id] = {
+            hh: Math.floor(totalMin / 60),
+            mm: totalMin % 60,
+            timestampMs: midnightUtcMs + totalMin * 60000
+          };
+        }
+        return result;
+      }
+
+      function formatClock(hh, mm, mode) {
+        let displayH = hh;
+        if (mode === '12') {
+          displayH = hh % 12;
+          if (displayH === 0) displayH = 12;
+        }
+        return `${String(displayH).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+      }
+
+      function formatCountdown(ms) {
+        const totalSec = Math.max(0, Math.ceil(ms / 1000));
+        const h = Math.floor(totalSec / 3600);
+        const m = Math.floor((totalSec % 3600) / 60);
+        const s = totalSec % 60;
+        return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      }
+
+      const timesPanel = document.getElementById('times-panel');
+      const remainingLabel = document.getElementById('remaining-label');
+      const countdownTimer = document.getElementById('countdown-timer');
+      const citySelect = document.getElementById('city-select');
+      const gpsBtn = document.getElementById('gps-btn');
+      const formatBtn = document.getElementById('format-btn');
+      const statusNote = document.getElementById('status-note');
+
+      const icons = {
+        moon: document.getElementById('icon-moon'),
+        sunrise: document.getElementById('icon-sunrise'),
+        sun: document.getElementById('icon-sun')
+      };
+
+      const rowRefs = Object.create(null);
+      for (const p of PRAYERS) {
+        const row = document.createElement('div');
+        row.className = 'prayer-row';
+        row.setAttribute('role', 'listitem');
+
+        const nameEl = document.createElement('span');
+        nameEl.className = 'prayer-name';
+        nameEl.textContent = p.name;
+
+        const timeEl = document.createElement('span');
+        timeEl.className = 'prayer-time';
+        timeEl.textContent = '--:--';
+
+        row.appendChild(nameEl);
+        row.appendChild(timeEl);
+        timesPanel.appendChild(row);
+        rowRefs[p.id] = { row, timeEl };
+      }
+
+      let customLoc = loadCustomLocation();
+      const savedCity = readStore(STORAGE_KEYS.city);
+      let activeCityId = (savedCity === 'custom' && customLoc)
+        ? 'custom'
+        : (savedCity && Object.hasOwn(CITY_MAP, savedCity) ? savedCity : 'cairo');
+
+      const savedFmt = readStore(STORAGE_KEYS.fmt);
+      let timeFormat = savedFmt === '24' ? '24' : '12';
+
+      let cachedDateKey = '';
+      let cachedLocKey = '';
+      let todaySchedule = null;
+      let tomorrowFajrMs = NaN;
+      let lastNextId = '';
+
+      function rebuildCityOptions() {
+        citySelect.textContent = '';
+        if (customLoc) {
+          const opt = document.createElement('option');
+          opt.value = 'custom';
+          opt.textContent = customLoc.name;
+          citySelect.appendChild(opt);
+        }
+        for (const c of CITIES) {
+          const opt = document.createElement('option');
+          opt.value = c.id;
+          opt.textContent = c.name;
+          citySelect.appendChild(opt);
+        }
+        citySelect.value = activeCityId;
+      }
+
+      function getActiveLocation() {
+        if (activeCityId === 'custom' && customLoc) return customLoc;
+        return CITY_MAP[activeCityId] || CITY_MAP.cairo;
+      }
+
+      function showIcon(iconKey) {
+        for (const key of Object.keys(icons)) {
+          icons[key].classList.toggle('hidden', key !== iconKey);
+        }
+      }
+
+      function setStatus(msg) {
+        statusNote.textContent = msg;
+      }
+
+      function ensureSchedule(nowMs) {
+        const loc = getActiveLocation();
+        const parts = getLocalDateParts(nowMs, loc.tz);
+        const dateKey = `${parts.y}-${parts.m}-${parts.d}`;
+        const locKey = `${loc.id}:${loc.lat.toFixed(4)},${loc.lng.toFixed(4)},${loc.tz}`;
+        if (dateKey === cachedDateKey && locKey === cachedLocKey && todaySchedule) return;
+
+        cachedDateKey = dateKey;
+        cachedLocKey = locKey;
+        todaySchedule = computeDaySchedule(parts.y, parts.m, parts.d, loc);
+        const nextDate = addDays(parts.y, parts.m, parts.d, 1);
+        tomorrowFajrMs = computeDaySchedule(nextDate.y, nextDate.m, nextDate.d, loc).fajr.timestampMs;
+
+        for (const p of PRAYERS) {
+          const entry = todaySchedule[p.id];
+          rowRefs[p.id].timeEl.textContent = Number.isFinite(entry.timestampMs)
+            ? formatClock(entry.hh, entry.mm, timeFormat)
+            : '--:--';
+        }
+      }
+
+      function tick() {
+        const nowMs = Date.now();
+        ensureSchedule(nowMs);
+
+        let nextPrayer = null;
+        let nextTargetMs = NaN;
+
+        for (const p of PRAYERS) {
+          const ts = todaySchedule[p.id].timestampMs;
+          if (Number.isFinite(ts) && ts > nowMs) {
+            nextPrayer = p;
+            nextTargetMs = ts;
+            break;
+          }
+        }
+
+        if (!nextPrayer) {
+          nextPrayer = PRAYERS[0];
+          nextTargetMs = tomorrowFajrMs;
+        }
+
+        if (nextPrayer.id !== lastNextId) {
+          lastNextId = nextPrayer.id;
+          for (const p of PRAYERS) {
+            rowRefs[p.id].row.classList.toggle('is-next', p.id === nextPrayer.id);
+          }
+          remainingLabel.textContent = `باقي على ${nextPrayer.name}`;
+          showIcon(nextPrayer.icon);
+        }
+
+        countdownTimer.textContent = Number.isFinite(nextTargetMs)
+          ? formatCountdown(nextTargetMs - nowMs)
+          : '--:--:--';
+      }
+
+      function updateFormatButton() {
+        formatBtn.textContent = timeFormat === '12' ? '12س' : '24س';
+      }
+
+      citySelect.addEventListener('change', () => {
+        const val = citySelect.value;
+        if (val === 'custom' && customLoc) activeCityId = 'custom';
+        else if (Object.hasOwn(CITY_MAP, val)) activeCityId = val;
+        else return;
+        writeStore(STORAGE_KEYS.city, activeCityId);
+        cachedLocKey = '';
+        lastNextId = '';
+        setStatus('');
+        tick();
+      });
+
+      formatBtn.addEventListener('click', () => {
+        timeFormat = timeFormat === '12' ? '24' : '12';
+        writeStore(STORAGE_KEYS.fmt, timeFormat);
+        updateFormatButton();
+        cachedLocKey = '';
+        tick();
+      });
+
+      gpsBtn.addEventListener('click', () => {
+        if (!navigator.geolocation) {
+          setStatus('الموقع غير مدعوم');
+          return;
+        }
+        setStatus('جاري التحديد...');
+        navigator.geolocation.getCurrentPosition(
+          pos => {
+            const lat = Number(pos.coords.latitude);
+            const lng = Number(pos.coords.longitude);
+            if (!isValidCoord(lat, lng)) {
+              setStatus('إحداثيات غير صالحة');
+              return;
+            }
+            const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Cairo';
+            customLoc = { id: 'custom', name: 'موقعي الحالي', lat, lng, tz };
+            writeStore(STORAGE_KEYS.custom, JSON.stringify({ lat, lng }));
+            activeCityId = 'custom';
+            writeStore(STORAGE_KEYS.city, 'custom');
+            rebuildCityOptions();
+            cachedLocKey = '';
+            lastNextId = '';
+            setStatus('تم التحديث محلياً');
+            tick();
+            window.setTimeout(() => setStatus(''), 2500);
+          },
+          () => setStatus('تعذر تحديد الموقع'),
+          { enableHighAccuracy: false, timeout: 8000, maximumAge: 600000 }
+        );
+      });
+
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) tick();
+      });
+
+      if ('serviceWorker' in navigator && window.isSecureContext) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => { /* ignore */ });
+        });
+      }
+
+      rebuildCityOptions();
+      updateFormatButton();
+      tick();
+      window.setInterval(tick, 1000);
+    })();
+  </script>
+</body>
+</html>
